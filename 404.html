@@ -275,10 +275,25 @@
         return;
       }
 
+      // Check if this is a Menu Card route (/m/m-X or /m/X)
       const segments = rawPath.split('/');
+      if (segments[0] === 'm') {
+        const codeParam = segments[1] ? `?code=${encodeURIComponent(segments[1])}` : '';
+        window.location.replace('/menu.html' + codeParam);
+        return;
+      }
+
+      // Check if this is Menu Card setup shortcut (/m-activate)
+      if (rawPath === 'm-activate') {
+        window.location.replace('/menu-activate.html' + window.location.search);
+        return;
+      }
+
       let cardCode = null;
 
-      if (segments[0] === 'r' && segments[1] && /^\d+$/.test(segments[1])) {         cardCode = parseInt(segments[1], 10);       } else if (/^\d+$/.test(segments[0])) {
+      if (segments[0] === 'r' && segments[1] && /^\d+$/.test(segments[1])) {
+        cardCode = parseInt(segments[1], 10);
+      } else if (/^\d+$/.test(segments[0])) {
         cardCode = parseInt(segments[0], 10);
       }
 

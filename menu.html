@@ -486,6 +486,15 @@
     const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
 
     function parseMenuCardCode() {
+      // 1. Check query parameter ?code=m-1 or ?c=1
+      const urlParams = new URLSearchParams(window.location.search);
+      const qCode = urlParams.get('code') || urlParams.get('c');
+      if (qCode) {
+        const qm = String(qCode).trim().match(/^(?:m-)?(\d+)$/i);
+        if (qm) return parseInt(qm[1], 10);
+      }
+
+      // 2. Check path segments: /m/m-1 or /m/1 or /1
       const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
       const segments = rawPath.split('/');
       const token = segments[0] === 'm' ? (segments[1] || '') : (segments[0] || '');
@@ -528,6 +537,13 @@
       if (cardCode === null) {
         window.location.replace('/');
         return;
+      }
+
+      // Keep address bar clean: /m/m-X without reloading
+      if (window.history && window.history.replaceState && !window.location.pathname.startsWith('/m/')) {
+        try {
+          window.history.replaceState(null, '', `/m/m-${cardCode}`);
+        } catch (e) {}
       }
 
       let cardData = null;
