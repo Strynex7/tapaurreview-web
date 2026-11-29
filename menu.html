@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Digital Menu & Wi-Fi — TapAurReview</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      background: #0a0908;
+      background-image:
+        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(245, 158, 11, 0.14), transparent 60%),
+        radial-gradient(ellipse 70% 50% at 85% 90%, rgba(217, 119, 6, 0.09), transparent 55%);
+      color: #fafaf9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .landing-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(24, 20, 17, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.32);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 34px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 35px rgba(245, 158, 11, 0.06);
+      transition: background-image 0.3s ease;
+    }
+    .landing-card.has-card-bg {
+      position: relative;
+      overflow: hidden;
+      background-size: cover;
+      background-position: center center;
+      background-repeat: no-repeat;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+    }
+    .landing-card.has-card-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(17, 14, 12, 0.65) 0%, rgba(15, 12, 10, 0.84) 45%, rgba(11, 15, 25, 0.95) 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .landing-card.has-card-bg > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .biz-logo-wrapper {
+      margin: 0 auto 16px;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2.5px solid rgba(212, 175, 55, 0.7);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6), 0 0 20px rgba(245, 158, 11, 0.25);
+      background: rgba(20, 16, 13, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .biz-logo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .biz-name {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 1.75rem;
+      font-weight: 900;
+      margin: 0 0 8px 0;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .biz-location {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin: 0 0 30px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .biz-location::before { content: "📍"; font-size: 0.85rem; }
+
+    .actions-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 20px;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      width: 100%;
+      font-family: inherit;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .action-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+    .action-btn:active { transform: scale(0.98); }
+
+    .btn-menu {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #0b0f19;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.3);
+    }
+    .btn-wifi {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.28);
+    }
+
+    .loading-spinner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      color: #94a3b8;
+      font-size: 0.95rem;
+      padding: 20px 0;
+    }
+    .spinner-ring {
+      width: 38px;
+      height: 38px;
+      border: 3px solid rgba(245, 158, 11, 0.15);
+      border-top-color: #f59e0b;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Full-Screen Menu Viewer */
+    .menu-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #050505;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .menu-overlay.open {
+      display: flex;
+    }
+    .menu-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(15, 12, 10, 0.95);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+      flex-shrink: 0;
+    }
+    .menu-topbar-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #fafaf9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .menu-topbar-meta {
+      font-size: 0.78rem;
+      color: #fbbf24;
+      font-weight: 700;
+    }
+    .btn-close-overlay {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-close-overlay:hover { background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.5); }
+
+    /* Full-screen swipeable single-image viewer */
+    .menu-stage {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      touch-action: pan-y;
+    }
+    .menu-slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform;
+    }
+    .menu-slide img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+    }
+    .menu-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+      background: rgba(10, 9, 8, 0.72);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .menu-nav-btn:hover { background: rgba(245, 158, 11, 0.25); }
+    .menu-nav-btn:disabled { opacity: 0.25; cursor: default; }
+    .menu-nav-prev { left: 10px; }
+    .menu-nav-next { right: 10px; }
+    .menu-page-dots {
+      position: absolute;
+      bottom: 12px;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .menu-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.35);
+      transition: background 0.2s, transform 0.2s;
+    }
+    .menu-dot.active {
+      background: #fbbf24;
+      transform: scale(1.35);
+    }
+
+    /* Wi-Fi Access Modal */
+    .wifi-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .wifi-modal-backdrop.open {
+      display: flex;
+    }
+    .wifi-modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: #14110e;
+      border: 1px solid rgba(14, 165, 233, 0.4);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      text-align: center;
+      position: relative;
+    }
+    .wifi-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .wifi-modal-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #38bdf8;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .wifi-cred-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+    }
+    .wifi-cred-label {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .wifi-cred-value {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #ffffff;
+      word-break: break-all;
+    }
+    .btn-copy-cred {
+      background: rgba(14, 165, 233, 0.16);
+      color: #38bdf8;
+      border: 1px solid rgba(14, 165, 233, 0.38);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .btn-copy-cred:hover { background: rgba(14, 165, 233, 0.28); }
+    .btn-copy-cred.copied {
+      background: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .wifi-qr-wrap {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .wifi-qr-box {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 14px;
+      display: inline-block;
+      margin: 8px 0 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .wifi-qr-box img {
+      width: 190px;
+      height: 190px;
+      display: block;
+    }
+    .wifi-qr-hint {
+      font-size: 0.8rem;
+      color: #a8a29e;
+      margin: 0;
+      line-height: 1.45;
+    }
+  </style>
+  <script src="/js/config.js"></script>
+</head>
+<body>
+
+  <div class="landing-card" id="cardContainer">
+    <div id="loadingView" class="loading-spinner">
+      <div class="spinner-ring"></div>
+      <span>Loading Menu & Wi-Fi...</span>
+    </div>
+
+    <div id="bizView" style="display: none;">
+      <div id="bizLogoContainer" class="biz-logo-wrapper" style="display: none;">
+        <img id="bizLogoImg" class="biz-logo-img" src="" alt="Business Logo">
+      </div>
+
+      <h1 class="biz-name" id="bizName">Restaurant Menu</h1>
+      <p class="biz-location" id="bizLocation"></p>
+
+      <div class="actions-stack">
+        <button type="button" id="btnOpenMenu" class="action-btn btn-menu" style="display: none;">
+          <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span>View Menu</span>
+        </button>
+
+        <button type="button" id="btnOpenWifi" class="action-btn btn-wifi" style="display: none;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3C7.3 3 3 5 0 8.3l1.8 2.1C4.3 7.8 7.9 6.2 12 6.2s7.7 1.6 10.2 4.2L24 8.3C21 5 16.7 3 12 3zm0 5.4c-3.4 0-6.5 1.4-8.8 3.6l1.8 2.1C6.8 12.4 9.2 11.4 12 11.4s5.2 1 7 2.7l1.8-2.1C18.5 9.8 15.4 8.4 12 8.4zm0 5.2c-2 0-3.8.9-5.1 2.3L12 21.5l5.1-5.6c-1.3-1.4-3.1-2.3-5.1-2.3z"/>
+          </svg>
+          <span>Connect to Wi-Fi</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Menu Viewer -->
+  <div id="menuOverlay" class="menu-overlay" role="dialog" aria-modal="true" aria-label="Full Screen Menu">
+    <div class="menu-topbar">
+      <div>
+        <div class="menu-topbar-title" id="menuOverlayTitle">Menu</div>
+        <div class="menu-topbar-meta" id="menuOverlayMeta">Page 1 / 1</div>
+      </div>
+      <button type="button" id="btnCloseMenu" class="btn-close-overlay">✕ Close</button>
+    </div>
+    <div class="menu-stage" id="menuStage">
+      <button type="button" class="menu-nav-btn menu-nav-prev" id="menuNavPrev" aria-label="Previous page">&#8249;</button>
+      <button type="button" class="menu-nav-btn menu-nav-next" id="menuNavNext" aria-label="Next page">&#8250;</button>
+      <div class="menu-page-dots" id="menuDots"></div>
+    </div>
+  </div>
+
+  <!-- Wi-Fi Credentials & QR Modal -->
+  <div id="wifiModal" class="wifi-modal-backdrop" role="dialog" aria-modal="true" aria-label="Wi-Fi Access">
+    <div class="wifi-modal-card">
+      <div class="wifi-modal-header">
+        <h2 class="wifi-modal-title">📶 Free Wi-Fi Access</h2>
+        <button type="button" id="btnCloseWifi" class="btn-close-overlay" style="padding: 6px 12px;">✕</button>
+      </div>
+
+      <div class="wifi-cred-box">
+        <div style="min-width: 0;">
+          <div class="wifi-cred-label">Network Name (SSID)</div>
+          <div class="wifi-cred-value" id="wifiSsidVal">—</div>
+        </div>
+        <button type="button" class="btn-copy-cred" id="btnCopySsid">Copy</button>
+      </div>
+
+      <div class="wifi-cred-box" id="wifiPassRow">
+        <div style="min-width: 0;">
+          <div class="wifi-cred-label">Wi-Fi Password</div>
+          <div class="wifi-cred-value" id="wifiPassVal">—</div>
+        </div>
+        <button type="button" class="btn-copy-cred" id="btnCopyPass">Copy</button>
+      </div>
+
+      <div class="wifi-qr-wrap">
+        <div style="font-size: 0.85rem; font-weight: 700; color: #fafaf9;">Scan to Connect Directly</div>
+        <div class="wifi-qr-box">
+          <img id="wifiQrImg" src="" alt="Wi-Fi QR Code">
+        </div>
+        <p class="wifi-qr-hint">Open your phone camera and point it at this QR code to join the Wi-Fi network automatically.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const supabaseUrl = window.CONFIG?.SUPABASE_URL || '';
+    const supabaseKey = window.CONFIG?.SUPABASE_KEY || '';
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+    function parseMenuCardCode() {
+      const rawPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      const segments = rawPath.split('/');
+      const token = segments[0] === 'm' ? (segments[1] || '') : (segments[0] || '');
+      const match = token.match(/^(?:m-)?(\d+)$/i);
+      return match ? parseInt(match[1], 10) : null;
+    }
+
+    function escapeWifiField(val) {
+      return String(val || '').replace(/([\\;,:"])/g, '\\$1');
+    }
+
+    async function copyText(text, btn) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copied');
+        }, 1800);
+      } catch (e) {
+        alert('Copy failed. Value: ' + text);
+      }
+    }
+
+    async function initMenuCard() {
+      const cardCode = parseMenuCardCode();
+      if (cardCode === null) {
+        window.location.replace('/');
+        return;
+      }
+
+      let cardData = null;
+
+      // Step 1: Direct query on menu_cards
+      try {
+        const { data: directRow, error: directErr } = await supabaseClient
+          .from('menu_cards')
+          .select('*')
+          .eq('card_code', cardCode)
+          .maybeSingle();
+
+        if (!directErr && directRow) {
+          cardData = directRow;
+        }
+      } catch (err) {
+        console.warn('Direct menu_cards query error:', err);
+      }
+
+      // Step 2: Fallback to RPC
+      if (!cardData) {
+        try {
+          const { data: rpcData, error: rpcErr } = await supabaseClient.rpc('get_menu_card_details', {
+            p_code: cardCode
+          });
+          if (!rpcErr && rpcData) {
+            cardData = rpcData;
+          }
+        } catch (err) {
+          console.warn('get_menu_card_details RPC error:', err);
+        }
+      }
+
+      const menuImgs = Array.isArray(cardData?.menu_images) ? cardData.menu_images.filter(Boolean) : [];
+      const hasContent = !!(
+        (cardData?.business_name && cardData.business_name.trim()) ||
+        (cardData?.wifi_ssid && cardData.wifi_ssid.trim()) ||
+        menuImgs.length > 0 ||
+        (cardData?.logo_url && cardData.logo_url.trim()) ||
+        (cardData?.bg_image_url && cardData.bg_image_url.trim())
+      );
+
+      if (cardData && (cardData.status === 'active' || hasContent)) {
+        // Active menu card -> display directly!
+      } else if (cardData && cardData.status === 'unregistered' && cardData.reseller_name) {
+        window.location.replace(`/m-activate?code=m-${cardCode}`);
+        return;
+      } else {
+        // Check if allotted in menu_batches table
+        let isBatchAllotted = false;
+        try {
+          const { data: bData } = await supabaseClient
+            .from('menu_batches')
+            .select('reseller_name')
+            .lte('range_start', cardCode)
+            .gte('range_end', cardCode)
+            .maybeSingle();
+          if (bData && bData.reseller_name) isBatchAllotted = true;
+        } catch (e) {}
+
+        if (isBatchAllotted) {
+          window.location.replace(`/m-activate?code=m-${cardCode}`);
+          return;
+        }
+
+        document.getElementById('cardContainer').innerHTML = `
+          <div style="text-align: center; padding: 24px 16px;">
+            <div style="font-size: 3rem; margin-bottom: 12px;">🚫</div>
+            <h2 style="font-size: 1.4rem; color: #f87171; margin-bottom: 8px;">Menu Card Not Allotted</h2>
+            <p style="color: #a8a29e; font-size: 0.92rem; line-height: 1.5;">Menu Card m-${cardCode} has not been allotted by admin yet. Access denied.</p>
+            <a href="/" style="display: inline-block; margin-top: 18px; color: #f59e0b; text-decoration: none; font-weight: 600;">← Back to Home</a>
+          </div>
+        `;
+        return;
+      }
+
+      // Increment tap analytics
+      try {
+        await supabaseClient.rpc('increment_menu_tap', { p_code: cardCode });
+      } catch (e) {}
+
+      // Render Business Info
+      const bizName = cardData.business_name || 'Digital Menu';
+      const bizTitleEl = document.getElementById('bizName');
+      bizTitleEl.textContent = bizName;
+      document.title = `${bizName} — Menu & Wi-Fi`;
+
+      // Invisible triple-tap on business name -> opens /m-activate gate
+      let tapCount = 0;
+      let tapTimer = null;
+      bizTitleEl.addEventListener('click', () => {
+        tapCount++;
+        clearTimeout(tapTimer);
+
+        if (tapCount === 3) {
+          window.location.href = cardCode !== null ? `/m-activate?code=m-${cardCode}` : '/m-activate';
+          return;
+        }
+
+        tapTimer = setTimeout(() => {
+          tapCount = 0;
+        }, 1200);
+      });
+
+      const locEl = document.getElementById('bizLocation');
+      if (cardData.city_location && cardData.city_location.trim()) {
+        locEl.textContent = cardData.city_location.trim();
+      } else {
+        locEl.style.display = 'none';
+      }
+
+      // Background Image inside card
+      if (cardData.bg_image_url && cardData.bg_image_url.trim()) {
+        const cardContainer = document.getElementById('cardContainer');
+        cardContainer.style.backgroundImage = `url("${cardData.bg_image_url.trim()}")`;
+        cardContainer.classList.add('has-card-bg');
+      }
+
+      // Circular Logo
+      if (cardData.logo_url && cardData.logo_url.trim()) {
+        document.getElementById('bizLogoImg').src = cardData.logo_url.trim();
+        document.getElementById('bizLogoContainer').style.display = 'flex';
+      }
+
+      // Menu Viewer — Full-screen single-image swipeable
+      const btnOpenMenu = document.getElementById('btnOpenMenu');
+      const menuOverlay = document.getElementById('menuOverlay');
+      const btnCloseMenu = document.getElementById('btnCloseMenu');
+      const menuStage = document.getElementById('menuStage');
+      const menuNavPrev = document.getElementById('menuNavPrev');
+      const menuNavNext = document.getElementById('menuNavNext');
+      const menuDotsEl = document.getElementById('menuDots');
+      const menuMeta = document.getElementById('menuOverlayMeta');
+
+      if (menuImgs.length > 0) {
+        btnOpenMenu.style.display = 'flex';
+        document.getElementById('menuOverlayTitle').textContent = `${bizName} — Menu`;
+
+        let currentPage = 0;
+        const slides = [];
+
+        // Build slides (pre-load all images), insert before nav buttons
+        menuImgs.forEach((src, idx) => {
+          const slide = document.createElement('div');
+          slide.className = 'menu-slide';
+          slide.style.transform = `translateX(${idx * 100}%)`;
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = `${bizName} Menu Page ${idx + 1}`;
+          img.loading = idx === 0 ? 'eager' : 'lazy';
+          slide.appendChild(img);
+          menuStage.insertBefore(slide, menuNavPrev);
+          slides.push(slide);
+        });
+
+        // Build dots
+        menuImgs.forEach((_, idx) => {
+          const dot = document.createElement('div');
+          dot.className = 'menu-dot' + (idx === 0 ? ' active' : '');
+          menuDotsEl.appendChild(dot);
+        });
+        if (menuImgs.length <= 1) menuDotsEl.style.display = 'none';
+
+        function goToPage(n) {
+          n = Math.max(0, Math.min(menuImgs.length - 1, n));
+          currentPage = n;
+          slides.forEach((s, i) => {
+            s.style.transform = `translateX(${(i - n) * 100}%)`;
+          });
+          menuNavPrev.disabled = n === 0;
+          menuNavNext.disabled = n === menuImgs.length - 1;
+          menuMeta.textContent = `Page ${n + 1} / ${menuImgs.length}`;
+          Array.from(menuDotsEl.children).forEach((d, i) => {
+            d.classList.toggle('active', i === n);
+          });
+        }
+
+        goToPage(0);
+
+        menuNavPrev.addEventListener('click', () => goToPage(currentPage - 1));
+        menuNavNext.addEventListener('click', () => goToPage(currentPage + 1));
+
+        // Touch swipe support
+        let touchStartX = 0;
+        menuStage.addEventListener('touchstart', (e) => {
+          touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+        menuStage.addEventListener('touchend', (e) => {
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          if (Math.abs(dx) > 40) goToPage(currentPage + (dx < 0 ? 1 : -1));
+        }, { passive: true });
+
+        // Keyboard left/right/escape
+        function onKey(e) {
+          if (!menuOverlay.classList.contains('open')) return;
+          if (e.key === 'ArrowRight') goToPage(currentPage + 1);
+          if (e.key === 'ArrowLeft') goToPage(currentPage - 1);
+          if (e.key === 'Escape') closeMenu();
+        }
+        document.addEventListener('keydown', onKey);
+
+        function openMenu() {
+          goToPage(0);
+          menuOverlay.classList.add('open');
+          document.body.style.overflow = 'hidden';
+        }
+        function closeMenu() {
+          menuOverlay.classList.remove('open');
+          document.body.style.overflow = '';
+        }
+
+        btnOpenMenu.addEventListener('click', openMenu);
+        btnCloseMenu.addEventListener('click', closeMenu);
+      }
+
+      // Wi-Fi Modal Setup
+      const btnOpenWifi = document.getElementById('btnOpenWifi');
+      const wifiModal = document.getElementById('wifiModal');
+      const btnCloseWifi = document.getElementById('btnCloseWifi');
+      const ssid = (cardData.wifi_ssid || '').trim();
+      const pwd = (cardData.wifi_password || '').trim();
+      const sec = (cardData.wifi_security || 'WPA').trim() || 'WPA';
+
+      if (ssid) {
+        btnOpenWifi.style.display = 'flex';
+        document.getElementById('wifiSsidVal').textContent = ssid;
+
+        const wifiPassRow = document.getElementById('wifiPassRow');
+        if (sec === 'nopass' || !pwd) {
+          wifiPassRow.style.display = 'none';
+        } else {
+          document.getElementById('wifiPassVal').textContent = pwd;
+        }
+
+        const wifiQrPayload = sec === 'nopass'
+          ? `WIFI:T:nopass;S:${escapeWifiField(ssid)};;`
+          : `WIFI:T:${sec};S:${escapeWifiField(ssid)};P:${escapeWifiField(pwd)};;`;
+
+        document.getElementById('wifiQrImg').src =
+          `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(wifiQrPayload)}`;
+
+        document.getElementById('btnCopySsid').addEventListener('click', (e) => copyText(ssid, e.currentTarget));
+        document.getElementById('btnCopyPass').addEventListener('click', (e) => copyText(pwd, e.currentTarget));
+
+        btnOpenWifi.addEventListener('click', () => wifiModal.classList.add('open'));
+        btnCloseWifi.addEventListener('click', () => wifiModal.classList.remove('open'));
+        wifiModal.addEventListener('click', (e) => {
+          if (e.target === wifiModal) wifiModal.classList.remove('open');
+        });
+      }
+
+      document.getElementById('loadingView').style.display = 'none';
+      document.getElementById('bizView').style.display = 'block';
+    }
+
+    initMenuCard();
+  </script>
+</body>
+</html>

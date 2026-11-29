@@ -3,7 +3,9 @@
   "rewrites": [
     { "source": "/reseller", "destination": "/reseller.html" },
     { "source": "/activate", "destination": "/activate.html" },
+    { "source": "/m-activate", "destination": "/menu-activate.html" },
     { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/m/:code", "destination": "/menu.html" },
     { "source": "/r/:code", "destination": "/404.html" },
     { "source": "/:slug", "destination": "/404.html" }
   ],

@@ -3,20 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Customer & Partner Portal — review.spread</title>
+  <title>Customer & Partner Portal — TapAurReview</title>
   <link rel="icon" href="/assets/reviewspread-logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/config.js"></script>
-
-  
-  <!-- Vercel Web Analytics -->
-  <script>
-    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-  </script>
-  <script defer src="/_vercel/insights/script.js"></script>
 
   <style>
     :root {
@@ -349,7 +342,7 @@
 
     <header class="header">
       <a href="/">
-        <img src="/assets/reviewspread-logo.svg" alt="review.spread" class="logo-img">
+        <img src="/assets/reviewspread-logo.svg" alt="TapAurReview" class="logo-img">
       </a>
       <h1 class="title">Customer & Partner Portal</h1>
       <p class="subtitle">Direct smart card orders, inventory & activation</p>
@@ -448,13 +441,26 @@
         <!-- Tab 1: Inventory -->
         <div id="tabInventoryView">
           <h3 style="font-size: 0.95rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">
-            Allocated Card Ranges
+            Allocated Review Card Ranges
           </h3>
-          <div id="batchesContainer" style="display: flex; flex-wrap: wrap; margin-bottom: 16px;">
+          <div id="batchesContainer" style="display: flex; flex-wrap: wrap; margin-bottom: 18px;">
             <span style="color: var(--text-muted); font-size: 0.9rem;">Loading batches...</span>
           </div>
+
+          <h3 style="font-size: 0.95rem; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">
+            🍽️ Allocated Menu Card Ranges (m-cardno)
+          </h3>
+          <div id="menuBatchesContainer" style="display: flex; flex-wrap: wrap; margin-bottom: 16px;">
+            <span style="color: var(--text-muted); font-size: 0.9rem;">Loading menu batches...</span>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+            <a href="/activate" class="btn btn-primary" style="text-decoration: none; font-size: 0.86rem; padding: 10px 16px;">⭐ Activate / Edit Review Card</a>
+            <a href="/m-activate" class="btn" style="text-decoration: none; font-size: 0.86rem; padding: 10px 16px; background: rgba(14, 165, 233, 0.16); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.4);">🍽️ Activate / Edit Menu Card</a>
+          </div>
+
           <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.4;">
-            * You can register and reset any card within these numbers using your 4-digit PIN.
+            * You can register, update, and reset any Review Card (#) or Menu Card (m-) within your assigned ranges using your 4-digit PIN.
           </p>
         </div>
 
@@ -697,14 +703,25 @@
       document.getElementById('displayResellerName').textContent = data.reseller.name;
       document.getElementById('displayResellerPhone').textContent = data.reseller.phone ? `Phone: ${data.reseller.phone}` : 'Registered Partner';
 
-      // Render Batches
+      // Render Review Batches
       const batchContainer = document.getElementById('batchesContainer');
       const batches = data.batches || [];
       if (batches.length === 0) {
-        batchContainer.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">No active batches assigned yet.</span>';
+        batchContainer.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">No active review card batches assigned yet.</span>';
       } else {
         batchContainer.innerHTML = batches.map(b => 
           `<span class="range-chip">Cards #${b.range_start}–#${b.range_end}</span>`
+        ).join('');
+      }
+
+      // Render Menu Card Batches (m-cardno)
+      const menuBatchContainer = document.getElementById('menuBatchesContainer');
+      const menuBatches = data.menu_batches || [];
+      if (menuBatches.length === 0) {
+        menuBatchContainer.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">No menu card batches assigned yet.</span>';
+      } else {
+        menuBatchContainer.innerHTML = menuBatches.map(mb =>
+          `<span class="range-chip" style="border-color: rgba(14, 165, 233, 0.45); background: rgba(14, 165, 233, 0.12); color: #7dd3fc;">Menu Cards m-${mb.range_start}–m-${mb.range_end}</span>`
         ).join('');
       }
 
@@ -813,7 +830,7 @@
       showToast('Order saved! Opening WhatsApp to notify admin...');
 
       const partnerDisplayName = data.reseller_name || verifiedResellerName || activeIdentifier;
-      const msg = `Hi review.spread,\nI just placed a card order.\n\nPartner: ${partnerDisplayName}\nQuantity: ${qty} Cards\nTotal Amount: ₹${tier.total}\nNotes: ${userNotes || 'None'}`;
+      const msg = `Hi ${brand},\nI just placed a card order.\n\nPartner: ${partnerDisplayName}\nQuantity: ${qty} Cards\nTotal Amount: ₹${tier.total}\nNotes: ${userNotes || 'None'}`;
       window.open(`https://wa.me/${ADMIN_PHONE}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
 
       document.getElementById('orderNotes').value = '';

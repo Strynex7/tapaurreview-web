@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Menu Card Setup & Update — TapAurReview</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0908;
+      --surface: rgba(24, 20, 17, 0.9);
+      --border: rgba(245, 158, 11, 0.25);
+      --input-bg: rgba(15, 12, 10, 0.85);
+      --input-border: rgba(255, 255, 255, 0.14);
+      --text: #fafaf9;
+      --muted: #a8a29e;
+      --gold: #f59e0b;
+      --gold-light: #fbbf24;
+      --danger: #ef4444;
+      --radius: 18px;
+      --radius-sm: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 90% 85%, rgba(217, 119, 6, 0.08), transparent 55%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px 16px 60px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 660px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      gap: 12px;
+    }
+    .logo-link { display: inline-flex; align-items: center; text-decoration: none; }
+    .logo-img { width: 165px; height: auto; }
+    .back-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .back-link:hover { color: var(--gold-light); border-color: rgba(245, 158, 11, 0.4); }
+
+    .page-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .page-kicker {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--gold-light);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .page-header h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      font-weight: 900;
+      margin: 0 0 6px;
+    }
+    .page-header p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px 22px;
+      margin-bottom: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .form-grid { display: grid; gap: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.84rem; font-weight: 600; color: #cbd5e1; }
+    input, select {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      color: #ffffff;
+      font-size: 0.94rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 0.96rem;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s, filter 0.15s, opacity 0.15s;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #0b0f19;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.25);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-unregistered { background: rgba(2, 132, 199, 0.15); color: #38bdf8; border: 1px solid rgba(2, 132, 199, 0.3); }
+    .badge-active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+
+    .test-box {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(14, 165, 233, 0.08);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .test-box-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .test-box-label { font-size: 0.75rem; font-weight: 700; color: #38bdf8; text-transform: uppercase; }
+    .test-box-url { font-size: 0.86rem; color: #e2e8f0; font-family: monospace; word-break: break-all; }
+    .btn-test {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(14, 165, 233, 0.18);
+      color: #38bdf8;
+      border: 1px solid rgba(14, 165, 233, 0.4);
+      padding: 8px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    /* Logo & Background Uploaders */
+    .logo-upload-wrap, .bg-upload-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 14px;
+      background: var(--input-bg);
+      border: 1px dashed var(--input-border);
+      border-radius: var(--radius-sm);
+    }
+    .logo-preview-circle {
+      width: 68px;
+      height: 68px;
+      min-width: 68px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(245, 158, 11, 0.45);
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .logo-preview-img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .logo-placeholder { color: #94a3b8; display: flex; align-items: center; justify-content: center; }
+
+    .bg-preview-rect {
+      width: 100px;
+      height: 64px;
+      min-width: 100px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(245, 158, 11, 0.4);
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+    }
+    .bg-preview-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    .bg-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: #94a3b8;
+      font-size: 0.68rem;
+      text-align: center;
+      padding: 4px;
+    }
+    .upload-controls { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-upload {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--gold-light);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-remove {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hint-text { font-size: 0.76rem; color: var(--muted); line-height: 1.4; }
+
+    /* Menu Multi-Image Sequence Manager */
+    .menu-manager-box {
+      background: rgba(15, 12, 10, 0.85);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .menu-seq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .menu-seq-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .menu-seq-thumb {
+      width: 54px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      flex-shrink: 0;
+      background: #000;
+    }
+    .menu-seq-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .menu-seq-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #fafaf9;
+    }
+    .menu-seq-sub {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+    .menu-seq-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .seq-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fafaf9;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seq-btn:hover:not(:disabled) { background: rgba(245, 158, 11, 0.25); border-color: var(--gold); }
+    .seq-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .seq-btn-del {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .seq-btn-del:hover { background: rgba(239, 68, 68, 0.3); }
+
+    .section-divider {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 16px;
+      margin-top: 4px;
+    }
+    .section-subhead {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--gold-light);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toast-box {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .form-row { grid-template-columns: 1fr; }
+      .logo-upload-wrap, .bg-upload-wrap { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+  <script src="/js/config.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <a href="/" class="logo-link">
+        <img src="/assets/reviewspread-logo.svg" alt="TapAurReview" class="logo-img">
+      </a>
+      <a href="/reseller" class="back-link">← Reseller Portal</a>
+    </div>
+
+    <div class="page-header">
+      <span class="page-kicker">🍽️ Digital Menu & Wi-Fi Card</span>
+      <h1>Menu Card Setup &amp; Update</h1>
+      <p>Configure your cafe or restaurant's Menu &amp; Wi-Fi card (`/m/m-card_no`)</p>
+    </div>
+
+    <!-- Step 1: Verify Card & Reseller PIN -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">1. Unlock Menu Card</div>
+      </div>
+
+      <form id="gateForm" class="form-grid" autocomplete="off">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cardCodeInput">Menu Card Number (e.g. m-1 or 1)</label>
+            <input type="text" id="cardCodeInput" placeholder="e.g. m-1" required autofocus autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="resellerPinInput">Reseller Secret PIN</label>
+            <input type="password" id="resellerPinInput" placeholder="Enter partner PIN" required autocomplete="new-password">
+          </div>
+        </div>
+        <button type="submit" id="btnUnlock" class="btn btn-primary" style="width: 100%;">
+          Verify PIN &amp; Unlock Menu Card
+        </button>
+      </form>
+      <div id="gateToast" class="toast-box"></div>
+    </div>
+
+    <!-- Step 2: Configuration Form -->
+    <div class="card" id="setupCard" style="display: none;">
+      <div class="card-header">
+        <div class="card-title" id="cardHeadingText">Menu Card Configuration</div>
+        <span id="statusBadge" class="badge"></span>
+      </div>
+
+      <div id="cardTestBox" class="test-box">
+        <div class="test-box-meta">
+          <span class="test-box-label">🔗 Live Menu Card Link</span>
+          <span id="testLinkUrl" class="test-box-url"></span>
+        </div>
+        <a id="btnTestCard" href="#" target="_blank" rel="noopener noreferrer" class="btn-test">
+          Open Menu Card ↗
+        </a>
+      </div>
+
+      <form id="menuSetupForm" class="form-grid">
+        <!-- Circular Business Logo -->
+        <div class="form-group">
+          <label>Business Photo / Logo (Circular — Optional)</label>
+          <div class="logo-upload-wrap">
+            <div class="logo-preview-circle" id="logoPreviewCircle" title="Click to upload logo">
+              <img id="logoPreviewImg" class="logo-preview-img" src="" alt="Business Logo">
+              <div id="logoPlaceholder" class="logo-placeholder">
+                <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </div>
+            </div>
+            <div class="upload-controls">
+              <input type="file" id="logoFileInput" accept="image/*" style="display: none;">
+              <div class="btn-row">
+                <button type="button" id="btnChooseLogo" class="btn-upload">Choose Photo / Logo</button>
+                <button type="button" id="btnRemoveLogo" class="btn-remove" style="display: none;">Remove</button>
+              </div>
+              <span class="hint-text">Crisp circular logo shown above your cafe/restaurant name.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Background Image -->
+        <div class="form-group">
+          <label>Card Background Image (Optional — Inside Card)</label>
+          <div class="bg-upload-wrap">
+            <div class="bg-preview-rect" id="bgPreviewRect" title="Click to upload background image">
+              <img id="bgPreviewImg" class="bg-preview-img" src="" alt="Card Background">
+              <div id="bgPlaceholder" class="bg-placeholder">
+                <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>Background</span>
+              </div>
+            </div>
+            <div class="upload-controls">
+              <input type="file" id="bgFileInput" accept="image/*" style="display: none;">
+              <div class="btn-row">
+                <button type="button" id="btnChooseBg" class="btn-upload">Choose Background</button>
+                <button type="button" id="btnRemoveBg" class="btn-remove" style="display: none;">Remove</button>
+              </div>
+              <span class="hint-text">Displayed behind Menu &amp; Wi-Fi buttons inside the card.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Business Name & City / Area Location -->
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bizNameInput">Business / Cafe Name</label>
+            <input type="text" id="bizNameInput" placeholder="e.g. Irani Cafe" required>
+          </div>
+          <div class="form-group">
+            <label for="cityLocationInput">City / Area Location</label>
+            <input type="text" id="cityLocationInput" placeholder="e.g. Kalyani Nagar, Pune" required>
+          </div>
+        </div>
+
+        <!-- Multiple Menu Images & Sequence Manager -->
+        <div class="section-divider">
+          <div class="section-subhead">🍽️ Menu Card Images (Multiple Pages &amp; Sequence)</div>
+          <div class="menu-manager-box">
+            <input type="file" id="menuFilesInput" accept="image/*" multiple style="display: none;">
+            <div class="btn-row" style="align-items: center; justify-content: space-between;">
+              <button type="button" id="btnAddMenuImages" class="btn-upload">+ Add Menu Image(s)</button>
+              <span class="hint-text" id="menuCountLabel">0 pages added</span>
+            </div>
+            <span class="hint-text">Select one or multiple menu photos. Use ↑ / ↓ arrows to arrange page order.</span>
+            <div id="menuSeqList" class="menu-seq-list"></div>
+          </div>
+        </div>
+
+        <!-- Wi-Fi Credentials -->
+        <div class="section-divider">
+          <div class="section-subhead">📶 Connect to Wi-Fi (Credentials &amp; Direct QR)</div>
+          <div class="form-grid">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="wifiSsidInput">Wi-Fi Network Name (SSID)</label>
+                <input type="text" id="wifiSsidInput" placeholder="e.g. IraniCafe_5G">
+              </div>
+              <div class="form-group">
+                <label for="wifiSecInput">Security Type</label>
+                <select id="wifiSecInput">
+                  <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+                  <option value="WEP">WEP</option>
+                  <option value="nopass">Open (No Password)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" id="wifiPassGroup">
+              <label for="wifiPassInput">Wi-Fi Password</label>
+              <input type="text" id="wifiPassInput" placeholder="Enter Wi-Fi password">
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSaveCard" class="btn btn-primary" style="width: 100%; margin-top: 6px;">
+          Save &amp; Activate Menu Card
+        </button>
+
+        <button type="button" id="btnResetCard" class="btn btn-danger" style="width: 100%; display: none;">
+          Wipe / Reset Card to Available
+        </button>
+
+        <div id="setupToast" class="toast-box"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const supabaseUrl = window.CONFIG?.SUPABASE_URL || '';
+    const supabaseKey = window.CONFIG?.SUPABASE_KEY || '';
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+    const gateForm = document.getElementById('gateForm');
+    const cardCodeInput = document.getElementById('cardCodeInput');
+    const resellerPinInput = document.getElementById('resellerPinInput');
+    const btnUnlock = document.getElementById('btnUnlock');
+    const gateToast = document.getElementById('gateToast');
+
+    const setupCard = document.getElementById('setupCard');
+    const cardHeadingText = document.getElementById('cardHeadingText');
+    const statusBadge = document.getElementById('statusBadge');
+    const cardTestBox = document.getElementById('cardTestBox');
+    const testLinkUrl = document.getElementById('testLinkUrl');
+    const btnTestCard = document.getElementById('btnTestCard');
+
+    const menuSetupForm = document.getElementById('menuSetupForm');
+    const bizNameInput = document.getElementById('bizNameInput');
+    const cityLocationInput = document.getElementById('cityLocationInput');
+    const wifiSsidInput = document.getElementById('wifiSsidInput');
+    const wifiSecInput = document.getElementById('wifiSecInput');
+    const wifiPassInput = document.getElementById('wifiPassInput');
+    const wifiPassGroup = document.getElementById('wifiPassGroup');
+    const btnSaveCard = document.getElementById('btnSaveCard');
+    const btnResetCard = document.getElementById('btnResetCard');
+    const setupToast = document.getElementById('setupToast');
+
+    // Logo state
+    const logoFileInput = document.getElementById('logoFileInput');
+    const logoPreviewCircle = document.getElementById('logoPreviewCircle');
+    const logoPreviewImg = document.getElementById('logoPreviewImg');
+    const logoPlaceholder = document.getElementById('logoPlaceholder');
+    const btnChooseLogo = document.getElementById('btnChooseLogo');
+    const btnRemoveLogo = document.getElementById('btnRemoveLogo');
+    let currentLogoData = '';
+
+    // Bg state
+    const bgFileInput = document.getElementById('bgFileInput');
+    const bgPreviewRect = document.getElementById('bgPreviewRect');
+    const bgPreviewImg = document.getElementById('bgPreviewImg');
+    const bgPlaceholder = document.getElementById('bgPlaceholder');
+    const btnChooseBg = document.getElementById('btnChooseBg');
+    const btnRemoveBg = document.getElementById('btnRemoveBg');
+    let currentBgData = '';
+
+    // Menu images state (ordered array of base64 data URLs)
+    const menuFilesInput = document.getElementById('menuFilesInput');
+    const btnAddMenuImages = document.getElementById('btnAddMenuImages');
+    const menuSeqList = document.getElementById('menuSeqList');
+    const menuCountLabel = document.getElementById('menuCountLabel');
+    let menuImagesList = [];
+    let unlockedCardCode = null;
+
+    function parseCodeValue(val) {
+      const m = String(val || '').trim().match(/^(?:m-)?(\d+)$/i);
+      return m ? parseInt(m[1], 10) : null;
+    }
+
+    // Pre-fill from URL ?code=m-1
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramCode = urlParams.get('code');
+    if (paramCode) {
+      const parsed = parseCodeValue(paramCode);
+      if (parsed !== null) cardCodeInput.value = `m-${parsed}`;
+    }
+    resellerPinInput.value = '';
+
+    function showToast(el, msg, isError = false) {
+      el.textContent = msg;
+      el.style.display = 'block';
+      el.style.border = isError ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(34, 197, 94, 0.4)';
+      el.style.background = isError ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)';
+      el.style.color = isError ? '#fca5a5' : '#86efac';
+    }
+
+    function updateLiveTestLink(code, show = true) {
+      if (!show) {
+        cardTestBox.style.display = 'none';
+        return;
+      }
+      const fullUrl = `${window.location.origin}/m/m-${code}`;
+      testLinkUrl.textContent = fullUrl;
+      btnTestCard.href = fullUrl;
+      cardTestBox.style.display = 'flex';
+    }
+
+    function compressImage(file, maxDim, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, width, height);
+            try {
+              resolve(canvas.toDataURL('image/webp', quality));
+            } catch (err) {
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            }
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(';base64,');
+      const contentType = parts[0].split(':')[1] || 'image/webp';
+      const raw = window.atob(parts[1]);
+      const rawLength = raw.length;
+      const uInt8Array = new Uint8Array(rawLength);
+      for (let i = 0; i < rawLength; ++i) {
+        uInt8Array[i] = raw.charCodeAt(i);
+      }
+      return new Blob([uInt8Array], { type: contentType });
+    }
+
+    async function uploadToStorageIfBase64(dataUrlOrUrl, pathPrefix) {
+      if (!dataUrlOrUrl || !dataUrlOrUrl.startsWith('data:')) {
+        return dataUrlOrUrl || null;
+      }
+      const blob = dataUrlToBlob(dataUrlOrUrl);
+      const ext = blob.type === 'image/webp' ? 'webp' : (blob.type === 'image/jpeg' ? 'jpg' : 'png');
+      const fullPath = `${pathPrefix}.${ext}`;
+
+      const { error: uploadError } = await supabaseClient.storage
+        .from('menu-cards')
+        .upload(fullPath, blob, {
+          contentType: blob.type || 'image/webp',
+          upsert: true
+        });
+
+      if (uploadError) {
+        console.error('Storage upload error:', uploadError);
+        throw new Error(uploadError.message || 'Storage upload failed');
+      }
+
+      const { data } = supabaseClient.storage
+        .from('menu-cards')
+        .getPublicUrl(fullPath);
+
+      return data.publicUrl;
+    }
+
+    function setLogoPreview(dataUrl) {
+      currentLogoData = dataUrl || '';
+      if (currentLogoData) {
+        logoPreviewImg.src = currentLogoData;
+        logoPreviewImg.style.display = 'block';
+        logoPlaceholder.style.display = 'none';
+        btnRemoveLogo.style.display = 'inline-flex';
+      } else {
+        logoPreviewImg.src = '';
+        logoPreviewImg.style.display = 'none';
+        logoPlaceholder.style.display = 'flex';
+        btnRemoveLogo.style.display = 'none';
+        logoFileInput.value = '';
+      }
+    }
+
+    function setBgPreview(dataUrl) {
+      currentBgData = dataUrl || '';
+      if (currentBgData) {
+        bgPreviewImg.src = currentBgData;
+        bgPreviewImg.style.display = 'block';
+        bgPlaceholder.style.display = 'none';
+        btnRemoveBg.style.display = 'inline-flex';
+      } else {
+        bgPreviewImg.src = '';
+        bgPreviewImg.style.display = 'none';
+        bgPlaceholder.style.display = 'flex';
+        btnRemoveBg.style.display = 'none';
+        bgFileInput.value = '';
+      }
+    }
+
+    btnChooseLogo.addEventListener('click', (e) => { e.stopPropagation(); logoFileInput.click(); });
+    logoPreviewCircle.addEventListener('click', () => logoFileInput.click());
+    btnRemoveLogo.addEventListener('click', (e) => { e.stopPropagation(); setLogoPreview(''); });
+    logoFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        setLogoPreview(await compressImage(file, 800, 0.90));
+      } catch (err) {
+        showToast(setupToast, 'Failed to process logo image.', true);
+      }
+    });
+
+    btnChooseBg.addEventListener('click', (e) => { e.stopPropagation(); bgFileInput.click(); });
+    bgPreviewRect.addEventListener('click', () => bgFileInput.click());
+    btnRemoveBg.addEventListener('click', (e) => { e.stopPropagation(); setBgPreview(''); });
+    bgFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        setBgPreview(await compressImage(file, 1200, 0.88));
+      } catch (err) {
+        showToast(setupToast, 'Failed to process background image.', true);
+      }
+    });
+
+    // Menu sequence rendering & controls
+    function renderMenuSequence() {
+      menuCountLabel.textContent = `${menuImagesList.length} ${menuImagesList.length === 1 ? 'page' : 'pages'} added`;
+      menuSeqList.innerHTML = '';
+
+      menuImagesList.forEach((src, index) => {
+        const item = document.createElement('div');
+        item.className = 'menu-seq-item';
+
+        const thumb = document.createElement('img');
+        thumb.className = 'menu-seq-thumb';
+        thumb.src = src;
+        thumb.alt = `Menu Page ${index + 1}`;
+
+        const info = document.createElement('div');
+        info.className = 'menu-seq-info';
+        info.innerHTML = `
+          <div class="menu-seq-title">Page ${index + 1}</div>
+          <div class="menu-seq-sub">Sequence position #${index + 1}</div>
+        `;
+
+        const actions = document.createElement('div');
+        actions.className = 'menu-seq-actions';
+
+        const btnUp = document.createElement('button');
+        btnUp.type = 'button';
+        btnUp.className = 'seq-btn';
+        btnUp.title = 'Move Up';
+        btnUp.textContent = '↑';
+        btnUp.disabled = index === 0;
+        btnUp.addEventListener('click', () => {
+          [menuImagesList[index - 1], menuImagesList[index]] = [menuImagesList[index], menuImagesList[index - 1]];
+          renderMenuSequence();
+        });
+
+        const btnDown = document.createElement('button');
+        btnDown.type = 'button';
+        btnDown.className = 'seq-btn';
+        btnDown.title = 'Move Down';
+        btnDown.textContent = '↓';
+        btnDown.disabled = index === menuImagesList.length - 1;
+        btnDown.addEventListener('click', () => {
+          [menuImagesList[index], menuImagesList[index + 1]] = [menuImagesList[index + 1], menuImagesList[index]];
+          renderMenuSequence();
+        });
+
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'seq-btn seq-btn-del';
+        btnDel.title = 'Remove Page';
+        btnDel.textContent = '✕';
+        btnDel.addEventListener('click', () => {
+          menuImagesList.splice(index, 1);
+          renderMenuSequence();
+        });
+
+        actions.append(btnUp, btnDown, btnDel);
+        item.append(thumb, info, actions);
+        menuSeqList.appendChild(item);
+      });
+    }
+
+    btnAddMenuImages.addEventListener('click', () => menuFilesInput.click());
+    menuFilesInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      btnAddMenuImages.disabled = true;
+      btnAddMenuImages.textContent = 'Processing...';
+      try {
+        for (const file of files) {
+          const compressed = await compressImage(file, 1400, 0.88);
+          menuImagesList.push(compressed);
+        }
+        renderMenuSequence();
+      } catch (err) {
+        showToast(setupToast, 'Failed to process one or more menu images.', true);
+      } finally {
+        btnAddMenuImages.disabled = false;
+        btnAddMenuImages.textContent = '+ Add Menu Image(s)';
+        menuFilesInput.value = '';
+      }
+    });
+
+    wifiSecInput.addEventListener('change', () => {
+      wifiPassGroup.style.display = wifiSecInput.value === 'nopass' ? 'none' : 'flex';
+    });
+
+    // 1. Unlock Menu Card
+    gateForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = parseCodeValue(cardCodeInput.value);
+      const pin = resellerPinInput.value.trim();
+
+      if (code === null || !pin) {
+        showToast(gateToast, 'Enter a valid card number (e.g. m-1 or 1) and reseller PIN.', true);
+        return;
+      }
+
+      btnUnlock.disabled = true;
+      btnUnlock.textContent = 'Verifying PIN...';
+      gateToast.style.display = 'none';
+
+      const { data, error } = await supabaseClient.rpc('verify_and_get_menu_card', {
+        p_code: code,
+        p_password: pin
+      });
+
+      btnUnlock.disabled = false;
+      btnUnlock.textContent = 'Verify PIN & Unlock Menu Card';
+
+      if (error || !data?.success) {
+        setupCard.style.display = 'none';
+        updateLiveTestLink(code, false);
+        showToast(gateToast, data?.message || error?.message || 'Invalid PIN or unauthorized card.', true);
+        return;
+      }
+
+      unlockedCardCode = code;
+      cardHeadingText.textContent = `Menu Card m-${code} Configuration`;
+      setupCard.style.display = 'block';
+      gateToast.style.display = 'none';
+
+      if (data.status === 'unregistered') {
+        statusBadge.textContent = '● Available';
+        statusBadge.className = 'badge badge-unregistered';
+        bizNameInput.value = '';
+        cityLocationInput.value = '';
+        wifiSsidInput.value = '';
+        wifiPassInput.value = '';
+        wifiSecInput.value = 'WPA';
+        wifiPassGroup.style.display = 'flex';
+        setLogoPreview('');
+        setBgPreview('');
+        menuImagesList = [];
+        renderMenuSequence();
+        btnSaveCard.textContent = 'Save & Activate Menu Card';
+        btnResetCard.style.display = 'none';
+        updateLiveTestLink(code, false);
+        showToast(setupToast, 'PIN verified. Menu card is unregistered and ready for setup.');
+      } else {
+        statusBadge.textContent = '● Active / Live';
+        statusBadge.className = 'badge badge-active';
+        bizNameInput.value = data.business_name || '';
+        cityLocationInput.value = data.city_location || '';
+        wifiSsidInput.value = data.wifi_ssid || '';
+        wifiPassInput.value = data.wifi_password || '';
+        wifiSecInput.value = data.wifi_security || 'WPA';
+        wifiPassGroup.style.display = wifiSecInput.value === 'nopass' ? 'none' : 'flex';
+        setLogoPreview(data.logo_url || '');
+        setBgPreview(data.bg_image_url || '');
+        menuImagesList = Array.isArray(data.menu_images) ? [...data.menu_images] : [];
+        renderMenuSequence();
+        btnSaveCard.textContent = 'Update Menu Card Details';
+        btnResetCard.style.display = 'inline-flex';
+        updateLiveTestLink(code, true);
+        showToast(setupToast, 'Menu card unlocked. You can edit details, reorder menu pages, or wipe it.');
+      }
+
+      setupCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // 2. Save / Update Menu Card
+    menuSetupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = unlockedCardCode ?? parseCodeValue(cardCodeInput.value);
+      const pin = resellerPinInput.value.trim();
+      const biz = bizNameInput.value.trim();
+      const city = cityLocationInput.value.trim();
+      const ssid = wifiSsidInput.value.trim() || null;
+      const sec = wifiSecInput.value || 'WPA';
+      const pwd = sec === 'nopass' ? null : (wifiPassInput.value.trim() || null);
+
+      if (!menuImagesList.length && !ssid) {
+        showToast(setupToast, 'Please add at least one Menu Image or Wi-Fi network details.', true);
+        return;
+      }
+
+      btnSaveCard.disabled = true;
+      btnSaveCard.textContent = 'Uploading images to storage...';
+
+      let logoUrlToSave = currentLogoData || null;
+      let bgUrlToSave = currentBgData || null;
+      const menuUrlsToSave = [];
+      const timestamp = Date.now();
+
+      try {
+        if (currentLogoData && currentLogoData.startsWith('data:')) {
+          btnSaveCard.textContent = 'Uploading logo...';
+          logoUrlToSave = await uploadToStorageIfBase64(currentLogoData, `m_${code}/logo_${timestamp}`);
+          setLogoPreview(logoUrlToSave);
+        }
+        if (currentBgData && currentBgData.startsWith('data:')) {
+          btnSaveCard.textContent = 'Uploading background...';
+          bgUrlToSave = await uploadToStorageIfBase64(currentBgData, `m_${code}/bg_${timestamp}`);
+          setBgPreview(bgUrlToSave);
+        }
+        for (let i = 0; i < menuImagesList.length; i++) {
+          const item = menuImagesList[i];
+          if (item && item.startsWith('data:')) {
+            btnSaveCard.textContent = `Uploading page ${i + 1} of ${menuImagesList.length}...`;
+            const pubUrl = await uploadToStorageIfBase64(item, `m_${code}/page_${i + 1}_${timestamp}`);
+            menuUrlsToSave.push(pubUrl);
+          } else if (item) {
+            menuUrlsToSave.push(item);
+          }
+        }
+        menuImagesList = [...menuUrlsToSave];
+        renderMenuSequence();
+      } catch (uploadErr) {
+        btnSaveCard.disabled = false;
+        btnSaveCard.textContent = unlockedCardCode ? 'Update Menu Card Details' : 'Save & Activate Menu Card';
+        showToast(setupToast, 'Storage Bucket error: ' + (uploadErr.message || 'Upload failed. Please ensure "menu-cards" bucket is created in Supabase.'), true);
+        return;
+      }
+
+      btnSaveCard.textContent = 'Saving Menu Card Details...';
+
+      const { data, error } = await supabaseClient.rpc('register_menu_card', {
+        p_code: code,
+        p_password: pin,
+        p_business_name: biz,
+        p_city_location: city,
+        p_logo_url: logoUrlToSave,
+        p_bg_image_url: bgUrlToSave,
+        p_wifi_ssid: ssid,
+        p_wifi_password: pwd,
+        p_wifi_security: sec,
+        p_menu_images: menuUrlsToSave
+      });
+
+      // Clean up any old unused files in m_${code} folder that are no longer used by this card
+      try {
+        const { data: existingFiles } = await supabaseClient.storage.from('menu-cards').list(`m_${code}`);
+        if (existingFiles && existingFiles.length) {
+          const activeFileNames = new Set();
+          [logoUrlToSave, bgUrlToSave, ...menuUrlsToSave].forEach(url => {
+            if (url && typeof url === 'string') {
+              const parts = url.split('/');
+              const fname = parts[parts.length - 1].split('?')[0];
+              if (fname) activeFileNames.add(fname);
+            }
+          });
+
+          const unusedFiles = existingFiles
+            .filter(f => !activeFileNames.has(f.name))
+            .map(f => `m_${code}/${f.name}`);
+
+          if (unusedFiles.length > 0) {
+            await supabaseClient.storage.from('menu-cards').remove(unusedFiles);
+          }
+        }
+      } catch (cleanupErr) {
+        console.warn('Storage old files cleanup notice:', cleanupErr);
+      }
+
+      btnSaveCard.disabled = false;
+      btnSaveCard.textContent = 'Update Menu Card Details';
+
+      if (error || !data?.success) {
+        showToast(setupToast, data?.message || error?.message || 'Failed to save menu card.', true);
+        return;
+      }
+
+      statusBadge.textContent = '● Active / Live';
+      statusBadge.className = 'badge badge-active';
+      btnResetCard.style.display = 'inline-flex';
+      updateLiveTestLink(code, true);
+      showToast(setupToast, `Success! Menu Card m-${code} is now live.`);
+    });
+
+    // 3. Wipe / Reset Menu Card
+    btnResetCard.addEventListener('click', async () => {
+      const code = unlockedCardCode ?? parseCodeValue(cardCodeInput.value);
+      const pin = resellerPinInput.value.trim();
+
+      if (!confirm(`Are you sure you want to wipe Menu Card m-${code}? All menu images & Wi-Fi details will be cleared.`)) {
+        return;
+      }
+
+      btnResetCard.disabled = true;
+      btnResetCard.textContent = 'Resetting...';
+
+      const { data, error } = await supabaseClient.rpc('deregister_menu_card', {
+        p_code: code,
+        p_password: pin
+      });
+
+      if (error || !data?.success) {
+        btnResetCard.disabled = false;
+        btnResetCard.textContent = 'Wipe / Reset Card to Available';
+        showToast(setupToast, data?.message || error?.message || 'Failed to reset menu card.', true);
+        return;
+      }
+
+      // PIN authorized & DB cleared: Clean up files in storage bucket ONLY for this card
+      try {
+        const { data: fileList } = await supabaseClient.storage.from('menu-cards').list(`m_${code}`);
+        if (fileList && fileList.length) {
+          const toRemove = fileList.map(f => `m_${code}/${f.name}`);
+          await supabaseClient.storage.from('menu-cards').remove(toRemove);
+        }
+      } catch (storageErr) {
+        console.warn('Storage cleanup notice:', storageErr);
+      }
+
+      btnResetCard.disabled = false;
+      btnResetCard.textContent = 'Wipe / Reset Card to Available';
+
+      statusBadge.textContent = '● Available';
+      statusBadge.className = 'badge badge-unregistered';
+      bizNameInput.value = '';
+      cityLocationInput.value = '';
+      wifiSsidInput.value = '';
+      wifiPassInput.value = '';
+      wifiSecInput.value = 'WPA';
+      wifiPassGroup.style.display = 'flex';
+      setLogoPreview('');
+      setBgPreview('');
+      menuImagesList = [];
+      renderMenuSequence();
+      btnSaveCard.textContent = 'Save & Activate Menu Card';
+      btnResetCard.style.display = 'none';
+      updateLiveTestLink(code, false);
+      showToast(setupToast, `Menu Card m-${code} has been wiped and reset to available.`);
+    });
+  </script>
+</body>
+</html>

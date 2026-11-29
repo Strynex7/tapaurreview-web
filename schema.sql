@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS public.clients (
     facebook_url TEXT,
     website_url TEXT,
     logo_url TEXT,
+    bg_image_url TEXT,
     source_url TEXT,
     platform TEXT DEFAULT 'google',
     status TEXT NOT NULL DEFAULT 'unregistered', -- 'unregistered', 'active'
@@ -72,6 +73,7 @@ ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS whatsapp_group_url TEXT;
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS facebook_url TEXT;
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS website_url TEXT;
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS logo_url TEXT;
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS bg_image_url TEXT;
 
 -- Table: orders (Direct Customer Orders & Reseller Bulk Orders)
 CREATE TABLE IF NOT EXISTS public.orders (
@@ -119,7 +121,8 @@ BEGIN
         NULLIF(TRIM(COALESCE(v_card.whatsapp_group_url, '')), '') IS NOT NULL OR
         NULLIF(TRIM(COALESCE(v_card.facebook_url, '')), '') IS NOT NULL OR
         NULLIF(TRIM(COALESCE(v_card.website_url, '')), '') IS NOT NULL OR
-        NULLIF(TRIM(COALESCE(v_card.logo_url, '')), '') IS NOT NULL
+        NULLIF(TRIM(COALESCE(v_card.logo_url, '')), '') IS NOT NULL OR
+        NULLIF(TRIM(COALESCE(v_card.bg_image_url, '')), '') IS NOT NULL
     ) THEN
         RETURN json_build_object(
             'status', 'active',
@@ -133,7 +136,8 @@ BEGIN
             'instagram_url', COALESCE(v_card.instagram_url, ''),
             'facebook_url', COALESCE(v_card.facebook_url, ''),
             'website_url', COALESCE(v_card.website_url, ''),
-            'logo_url', COALESCE(v_card.logo_url, '')
+            'logo_url', COALESCE(v_card.logo_url, ''),
+            'bg_image_url', COALESCE(v_card.bg_image_url, '')
         );
     END IF;
 
@@ -372,7 +376,8 @@ BEGIN
             'instagram_url', '',
             'facebook_url', '',
             'website_url', '',
-            'logo_url', ''
+            'logo_url', '',
+            'bg_image_url', ''
         );
     END IF;
 
@@ -391,7 +396,8 @@ BEGIN
         'instagram_url', COALESCE(v_card.instagram_url, ''),
         'facebook_url', COALESCE(v_card.facebook_url, ''),
         'website_url', COALESCE(v_card.website_url, ''),
-        'logo_url', COALESCE(v_card.logo_url, '')
+        'logo_url', COALESCE(v_card.logo_url, ''),
+        'bg_image_url', COALESCE(v_card.bg_image_url, '')
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -400,6 +406,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 DROP FUNCTION IF EXISTS public.register_card(INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.register_card(INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.register_card(INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.register_card(INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
 
 CREATE OR REPLACE FUNCTION public.register_card(
     p_code INTEGER,
@@ -415,7 +422,8 @@ CREATE OR REPLACE FUNCTION public.register_card(
     p_whatsapp_group_url TEXT DEFAULT NULL,
     p_facebook_url TEXT DEFAULT NULL,
     p_website_url TEXT DEFAULT NULL,
-    p_logo_url TEXT DEFAULT NULL
+    p_logo_url TEXT DEFAULT NULL,
+    p_bg_image_url TEXT DEFAULT NULL
 )
 RETURNS JSON AS $$
 DECLARE
@@ -458,13 +466,13 @@ BEGIN
     INSERT INTO public.clients (
         card_code, reseller_name, business_name, destination_url, category,
         status, source_url, city_location, whatsapp_url, whatsapp_group_url, instagram_url,
-        facebook_url, website_url, logo_url,
+        facebook_url, website_url, logo_url, bg_image_url,
         owner_pin, platform, updated_at
     )
     VALUES (
         p_code, v_reseller_name, p_business_name, p_destination_url, p_category,
         'active', p_source_url, p_city_location, p_whatsapp_url, p_whatsapp_group_url, p_instagram_url,
-        p_facebook_url, p_website_url, p_logo_url,
+        p_facebook_url, p_website_url, p_logo_url, p_bg_image_url,
         p_password, 'google', timezone('utc'::text, now())
     )
     ON CONFLICT (card_code) DO UPDATE SET
@@ -481,6 +489,7 @@ BEGIN
         facebook_url = EXCLUDED.facebook_url,
         website_url = EXCLUDED.website_url,
         logo_url = EXCLUDED.logo_url,
+        bg_image_url = EXCLUDED.bg_image_url,
         owner_pin = EXCLUDED.owner_pin,
         platform = 'google',
         updated_at = timezone('utc'::text, now());
@@ -539,6 +548,7 @@ BEGIN
         facebook_url = NULL,
         website_url = NULL,
         logo_url = NULL,
+        bg_image_url = NULL,
         source_url = NULL,
         city_location = NULL,
         owner_pin = NULL,
@@ -580,6 +590,7 @@ RETURNS JSON AS $$
 DECLARE
     v_reseller RECORD;
     v_batches JSON;
+    v_menu_batches JSON;
     v_orders JSON;
 BEGIN
     SELECT * INTO v_reseller FROM public.resellers 
@@ -593,6 +604,9 @@ BEGIN
     SELECT COALESCE(json_agg(b), '[]'::json) INTO v_batches 
     FROM (SELECT id, reseller_name, range_start, range_end, created_at FROM public.batches WHERE reseller_name = v_reseller.name) b;
 
+    SELECT COALESCE(json_agg(mb), '[]'::json) INTO v_menu_batches
+    FROM (SELECT id, reseller_name, range_start, range_end, created_at FROM public.menu_batches WHERE reseller_name = v_reseller.name) mb;
+
     SELECT COALESCE(json_agg(o), '[]'::json) INTO v_orders 
     FROM (SELECT id, customer_name, quantity, total_amount, status, created_at FROM public.orders WHERE customer_name = v_reseller.name OR phone = v_reseller.phone ORDER BY id DESC) o;
 
@@ -601,6 +615,7 @@ BEGIN
         'reseller_name', v_reseller.name,
         'reseller', json_build_object('name', v_reseller.name, 'phone', v_reseller.phone, 'status', v_reseller.status),
         'batches', v_batches,
+        'menu_batches', v_menu_batches,
         'orders', v_orders
     );
 END;
@@ -652,6 +667,7 @@ DECLARE
     v_resellers JSON;
     v_pending JSON;
     v_batches JSON;
+    v_menu_batches JSON;
     v_orders JSON;
 BEGIN
     IF NOT public.check_admin_pass(p_admin_password) THEN
@@ -667,6 +683,9 @@ BEGIN
     SELECT COALESCE(json_agg(b), '[]'::json) INTO v_batches
     FROM (SELECT id, reseller_name, range_start, range_end, true AS is_active, created_at FROM public.batches ORDER BY id DESC) b;
 
+    SELECT COALESCE(json_agg(mb), '[]'::json) INTO v_menu_batches
+    FROM (SELECT id, reseller_name, range_start, range_end, true AS is_active, created_at FROM public.menu_batches ORDER BY id DESC) mb;
+
     SELECT COALESCE(json_agg(o), '[]'::json) INTO v_orders
     FROM (SELECT id, order_type, customer_name, phone, quantity, total_amount, status, notes, created_at FROM public.orders ORDER BY id DESC) o;
 
@@ -675,6 +694,7 @@ BEGIN
         'resellers', v_resellers,
         'pending_resellers', v_pending,
         'batches', v_batches,
+        'menu_batches', v_menu_batches,
         'orders', v_orders
     );
 END;
@@ -841,3 +861,398 @@ BEGIN
     RETURN json_build_object('success', true, 'message', 'Password updated.');
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ============================================================================
+-- 7. MENU CARD SYSTEM (/m/m-<card_no> & /m-activate)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.menu_batches (
+    id SERIAL PRIMARY KEY,
+    reseller_name TEXT NOT NULL REFERENCES public.resellers(name) ON DELETE CASCADE,
+    range_start INTEGER NOT NULL,
+    range_end INTEGER NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.menu_cards (
+    id SERIAL PRIMARY KEY,
+    card_code INTEGER UNIQUE NOT NULL,
+    business_name TEXT,
+    city_location TEXT,
+    logo_url TEXT,
+    bg_image_url TEXT,
+    wifi_ssid TEXT,
+    wifi_password TEXT,
+    wifi_security TEXT DEFAULT 'WPA',
+    menu_images JSONB DEFAULT '[]'::jsonb NOT NULL,
+    status TEXT NOT NULL DEFAULT 'unregistered',
+    reseller_name TEXT,
+    owner_pin TEXT,
+    taps_count INTEGER DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.menu_cards ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'menu_cards' AND policyname = 'Public read menu_cards'
+    ) THEN
+        CREATE POLICY "Public read menu_cards" ON public.menu_cards FOR SELECT USING (true);
+    END IF;
+END $$;
+
+-- RPC: get_menu_card_details (Public tap display for /m/m-<card_no>, NO PASSWORD)
+CREATE OR REPLACE FUNCTION public.get_menu_card_details(p_code INTEGER)
+RETURNS JSON AS $$
+DECLARE
+    v_card RECORD;
+    v_is_allotted BOOLEAN;
+BEGIN
+    SELECT * INTO v_card FROM public.menu_cards WHERE card_code = p_code LIMIT 1;
+
+    IF v_card IS NOT NULL AND (
+        LOWER(TRIM(COALESCE(v_card.status, ''))) = 'active' OR
+        NULLIF(TRIM(COALESCE(v_card.business_name, '')), '') IS NOT NULL OR
+        NULLIF(TRIM(COALESCE(v_card.wifi_ssid, '')), '') IS NOT NULL OR
+        jsonb_array_length(COALESCE(v_card.menu_images, '[]'::jsonb)) > 0
+    ) THEN
+        RETURN json_build_object(
+            'status', 'active',
+            'card_code', v_card.card_code,
+            'business_name', COALESCE(v_card.business_name, ''),
+            'city_location', COALESCE(v_card.city_location, ''),
+            'logo_url', COALESCE(v_card.logo_url, ''),
+            'bg_image_url', COALESCE(v_card.bg_image_url, ''),
+            'wifi_ssid', COALESCE(v_card.wifi_ssid, ''),
+            'wifi_password', COALESCE(v_card.wifi_password, ''),
+            'wifi_security', COALESCE(v_card.wifi_security, 'WPA'),
+            'menu_images', COALESCE(v_card.menu_images, '[]'::jsonb)
+        );
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM public.menu_batches WHERE p_code BETWEEN range_start AND range_end
+        UNION
+        SELECT 1 FROM public.menu_cards WHERE card_code = p_code AND reseller_name IS NOT NULL AND length(trim(reseller_name)) > 0
+    ) INTO v_is_allotted;
+
+    IF v_is_allotted THEN
+        RETURN json_build_object('status', 'unregistered', 'card_code', p_code);
+    ELSE
+        RETURN json_build_object('status', 'unallotted', 'card_code', p_code);
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC: increment_menu_tap
+CREATE OR REPLACE FUNCTION public.increment_menu_tap(p_code INTEGER)
+RETURNS JSON AS $$
+BEGIN
+    UPDATE public.menu_cards
+    SET taps_count = taps_count + 1,
+        updated_at = timezone('utc'::text, now())
+    WHERE card_code = p_code;
+    RETURN json_build_object('success', true);
+EXCEPTION WHEN OTHERS THEN
+    RETURN json_build_object('success', false, 'error', SQLERRM);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC: verify_and_get_menu_card
+CREATE OR REPLACE FUNCTION public.verify_and_get_menu_card(p_code INTEGER, p_password TEXT)
+RETURNS JSON AS $$
+DECLARE
+    v_card RECORD;
+    v_reseller_name TEXT;
+    v_reseller RECORD;
+BEGIN
+    SELECT * INTO v_card FROM public.menu_cards WHERE card_code = p_code LIMIT 1;
+
+    IF v_card IS NOT NULL AND v_card.reseller_name IS NOT NULL AND length(trim(v_card.reseller_name)) > 0 THEN
+        v_reseller_name := trim(v_card.reseller_name);
+    ELSE
+        SELECT reseller_name INTO v_reseller_name
+        FROM public.menu_batches
+        WHERE p_code BETWEEN range_start AND range_end
+        ORDER BY id DESC LIMIT 1;
+    END IF;
+
+    IF v_reseller_name IS NULL OR length(trim(v_reseller_name)) = 0 THEN
+        RETURN json_build_object(
+            'success', false,
+            'message', 'Menu Card m-' || p_code || ' has not been allotted by admin. Access denied.'
+        );
+    END IF;
+
+    SELECT * INTO v_reseller FROM public.resellers WHERE name = v_reseller_name LIMIT 1;
+    IF NOT FOUND THEN
+        RETURN json_build_object(
+            'success', false,
+            'message', 'Allotted partner record for Menu Card m-' || p_code || ' not found.'
+        );
+    END IF;
+
+    IF TRIM(v_reseller.pin) <> TRIM(p_password) AND (v_card IS NULL OR TRIM(COALESCE(v_card.owner_pin, '')) <> TRIM(p_password)) THEN
+        RETURN json_build_object(
+            'success', false,
+            'message', 'Invalid PIN for Menu Card m-' || p_code || '. Please enter the correct partner security PIN.'
+        );
+    END IF;
+
+    IF v_card IS NULL THEN
+        RETURN json_build_object(
+            'success', true,
+            'status', 'unregistered',
+            'card_code', p_code,
+            'reseller_name', v_reseller_name,
+            'business_name', '',
+            'city_location', '',
+            'logo_url', '',
+            'bg_image_url', '',
+            'wifi_ssid', '',
+            'wifi_password', '',
+            'wifi_security', 'WPA',
+            'menu_images', '[]'::jsonb
+        );
+    END IF;
+
+    RETURN json_build_object(
+        'success', true,
+        'status', v_card.status,
+        'card_code', v_card.card_code,
+        'reseller_name', v_reseller_name,
+        'business_name', COALESCE(v_card.business_name, ''),
+        'city_location', COALESCE(v_card.city_location, ''),
+        'logo_url', COALESCE(v_card.logo_url, ''),
+        'bg_image_url', COALESCE(v_card.bg_image_url, ''),
+        'wifi_ssid', COALESCE(v_card.wifi_ssid, ''),
+        'wifi_password', COALESCE(v_card.wifi_password, ''),
+        'wifi_security', COALESCE(v_card.wifi_security, 'WPA'),
+        'menu_images', COALESCE(v_card.menu_images, '[]'::jsonb)
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC: register_menu_card
+CREATE OR REPLACE FUNCTION public.register_menu_card(
+    p_code INTEGER,
+    p_password TEXT,
+    p_business_name TEXT,
+    p_city_location TEXT,
+    p_logo_url TEXT DEFAULT NULL,
+    p_bg_image_url TEXT DEFAULT NULL,
+    p_wifi_ssid TEXT DEFAULT NULL,
+    p_wifi_password TEXT DEFAULT NULL,
+    p_wifi_security TEXT DEFAULT 'WPA',
+    p_menu_images JSONB DEFAULT '[]'::jsonb
+)
+RETURNS JSON AS $$
+DECLARE
+    v_card RECORD;
+    v_reseller_name TEXT;
+    v_reseller RECORD;
+BEGIN
+    SELECT * INTO v_card FROM public.menu_cards WHERE card_code = p_code LIMIT 1;
+
+    IF v_card IS NOT NULL AND v_card.reseller_name IS NOT NULL AND length(trim(v_card.reseller_name)) > 0 THEN
+        v_reseller_name := trim(v_card.reseller_name);
+    ELSE
+        SELECT reseller_name INTO v_reseller_name
+        FROM public.menu_batches
+        WHERE p_code BETWEEN range_start AND range_end
+        ORDER BY id DESC LIMIT 1;
+    END IF;
+
+    IF v_reseller_name IS NULL OR length(trim(v_reseller_name)) = 0 THEN
+        RETURN json_build_object('success', false, 'message', 'Cannot register: Menu Card m-' || p_code || ' has not been allotted by admin.');
+    END IF;
+
+    SELECT * INTO v_reseller FROM public.resellers WHERE name = v_reseller_name LIMIT 1;
+    IF NOT FOUND THEN
+        RETURN json_build_object('success', false, 'message', 'Allotted partner record not found.');
+    END IF;
+
+    IF TRIM(v_reseller.pin) <> TRIM(p_password) AND (v_card IS NULL OR TRIM(COALESCE(v_card.owner_pin, '')) <> TRIM(p_password)) THEN
+        RETURN json_build_object('success', false, 'message', 'Unauthorized: Invalid PIN for Menu Card m-' || p_code);
+    END IF;
+
+    INSERT INTO public.menu_cards (
+        card_code, reseller_name, business_name, city_location,
+        logo_url, bg_image_url, wifi_ssid, wifi_password, wifi_security, menu_images,
+        status, owner_pin, updated_at
+    )
+    VALUES (
+        p_code, v_reseller_name, p_business_name, p_city_location,
+        p_logo_url, p_bg_image_url, p_wifi_ssid, p_wifi_password, COALESCE(NULLIF(TRIM(p_wifi_security), ''), 'WPA'), COALESCE(p_menu_images, '[]'::jsonb),
+        'active', p_password, timezone('utc'::text, now())
+    )
+    ON CONFLICT (card_code) DO UPDATE SET
+        reseller_name = v_reseller_name,
+        business_name = EXCLUDED.business_name,
+        city_location = EXCLUDED.city_location,
+        logo_url = EXCLUDED.logo_url,
+        bg_image_url = EXCLUDED.bg_image_url,
+        wifi_ssid = EXCLUDED.wifi_ssid,
+        wifi_password = EXCLUDED.wifi_password,
+        wifi_security = EXCLUDED.wifi_security,
+        menu_images = EXCLUDED.menu_images,
+        status = 'active',
+        owner_pin = EXCLUDED.owner_pin,
+        updated_at = timezone('utc'::text, now());
+
+    RETURN json_build_object('success', true, 'message', 'Menu Card m-' || p_code || ' registered successfully!');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC: deregister_menu_card
+CREATE OR REPLACE FUNCTION public.deregister_menu_card(p_code INTEGER, p_password TEXT)
+RETURNS JSON AS $$
+DECLARE
+    v_card RECORD;
+    v_reseller_name TEXT;
+    v_reseller RECORD;
+BEGIN
+    SELECT * INTO v_card FROM public.menu_cards WHERE card_code = p_code LIMIT 1;
+
+    IF v_card IS NOT NULL AND v_card.reseller_name IS NOT NULL AND length(trim(v_card.reseller_name)) > 0 THEN
+        v_reseller_name := trim(v_card.reseller_name);
+    ELSE
+        SELECT reseller_name INTO v_reseller_name
+        FROM public.menu_batches
+        WHERE p_code BETWEEN range_start AND range_end
+        ORDER BY id DESC LIMIT 1;
+    END IF;
+
+    IF v_reseller_name IS NULL OR length(trim(v_reseller_name)) = 0 THEN
+        RETURN json_build_object('success', false, 'message', 'Menu Card m-' || p_code || ' is not allotted.');
+    END IF;
+
+    SELECT * INTO v_reseller FROM public.resellers WHERE name = v_reseller_name LIMIT 1;
+    IF NOT FOUND THEN
+        RETURN json_build_object('success', false, 'message', 'Allotted reseller not found.');
+    END IF;
+
+    IF TRIM(v_reseller.pin) <> TRIM(p_password) AND (v_card IS NULL OR TRIM(COALESCE(v_card.owner_pin, '')) <> TRIM(p_password)) THEN
+        RETURN json_build_object('success', false, 'message', 'Unauthorized: Invalid PIN for Menu Card m-' || p_code);
+    END IF;
+
+    UPDATE public.menu_cards
+    SET status = 'unregistered',
+        business_name = NULL,
+        city_location = NULL,
+        logo_url = NULL,
+        bg_image_url = NULL,
+        wifi_ssid = NULL,
+        wifi_password = NULL,
+        wifi_security = 'WPA',
+        menu_images = '[]'::jsonb,
+        owner_pin = NULL,
+        updated_at = timezone('utc'::text, now())
+    WHERE card_code = p_code;
+
+    RETURN json_build_object('success', true, 'message', 'Menu Card m-' || p_code || ' wiped and reset to available.');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC: admin_assign_menu_batch
+CREATE OR REPLACE FUNCTION public.admin_assign_menu_batch(
+    p_admin_password TEXT,
+    p_reseller_name TEXT,
+    p_range_start INTEGER,
+    p_range_end INTEGER
+)
+RETURNS JSON AS $$
+DECLARE
+    i INTEGER;
+BEGIN
+    IF NOT public.check_admin_pass(p_admin_password) THEN
+        RETURN json_build_object('success', false, 'message', 'Unauthorized.');
+    END IF;
+
+    INSERT INTO public.menu_batches (reseller_name, range_start, range_end)
+    VALUES (p_reseller_name, p_range_start, p_range_end);
+
+    FOR i IN p_range_start..p_range_end LOOP
+        INSERT INTO public.menu_cards (card_code, reseller_name, status)
+        VALUES (i, p_reseller_name, 'unregistered')
+        ON CONFLICT (card_code) DO UPDATE SET
+            reseller_name = EXCLUDED.reseller_name;
+    END LOOP;
+
+    RETURN json_build_object('success', true, 'message', 'Menu Card batch m-' || p_range_start || ' to m-' || p_range_end || ' assigned successfully!');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC: admin_unassign_menu_batch
+CREATE OR REPLACE FUNCTION public.admin_unassign_menu_batch(
+    p_admin_password TEXT,
+    p_batch_id INTEGER,
+    p_reset_cards BOOLEAN DEFAULT false
+)
+RETURNS JSON AS $$
+DECLARE
+    v_batch RECORD;
+BEGIN
+    IF NOT public.check_admin_pass(p_admin_password) THEN
+        RETURN json_build_object('success', false, 'message', 'Unauthorized.');
+    END IF;
+
+    SELECT * INTO v_batch FROM public.menu_batches WHERE id = p_batch_id;
+    IF NOT FOUND THEN
+        RETURN json_build_object('success', false, 'message', 'Menu batch not found.');
+    END IF;
+
+    IF p_reset_cards THEN
+        UPDATE public.menu_cards
+        SET reseller_name = NULL, status = 'unregistered', business_name = NULL,
+            city_location = NULL, logo_url = NULL, bg_image_url = NULL,
+            wifi_ssid = NULL, wifi_password = NULL, menu_images = '[]'::jsonb
+        WHERE card_code BETWEEN v_batch.range_start AND v_batch.range_end;
+    ELSE
+        UPDATE public.menu_cards
+        SET reseller_name = NULL
+        WHERE card_code BETWEEN v_batch.range_start AND v_batch.range_end;
+    END IF;
+
+    DELETE FROM public.menu_batches WHERE id = p_batch_id;
+
+    RETURN json_build_object('success', true, 'message', 'Menu Card batch unassigned successfully!');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ============================================================================
+-- SUPABASE STORAGE: 'menu-cards' BUCKET & POLICIES
+-- ============================================================================
+
+-- 1. Create public bucket 'menu-cards' if it doesn't already exist
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('menu-cards', 'menu-cards', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+-- 2. Allow public read access to all files in 'menu-cards'
+DROP POLICY IF EXISTS "Public Read Menu Cards" ON storage.objects;
+CREATE POLICY "Public Read Menu Cards"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'menu-cards');
+
+-- 3. Allow uploads (INSERT) to 'menu-cards'
+DROP POLICY IF EXISTS "Allow Public Uploads to Menu Cards" ON storage.objects;
+CREATE POLICY "Allow Public Uploads to Menu Cards"
+ON storage.objects FOR INSERT
+WITH CHECK (bucket_id = 'menu-cards');
+
+-- 4. Allow updates (UPDATE) to 'menu-cards'
+DROP POLICY IF EXISTS "Allow Public Updates to Menu Cards" ON storage.objects;
+CREATE POLICY "Allow Public Updates to Menu Cards"
+ON storage.objects FOR UPDATE
+USING (bucket_id = 'menu-cards');
+
+-- 5. Allow deletes (DELETE) to 'menu-cards' when card is wiped
+DROP POLICY IF EXISTS "Allow Public Deletes to Menu Cards" ON storage.objects;
+CREATE POLICY "Allow Public Deletes to Menu Cards"
+ON storage.objects FOR DELETE
+USING (bucket_id = 'menu-cards');
+

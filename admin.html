@@ -3,20 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Master Admin Control — review.spread</title>
+  <title>Master Admin Control — TapAurReview</title>
   <link rel="icon" href="/assets/reviewspread-logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/config.js"></script>
-  
-  <!-- Vercel Web Analytics -->
-  <script>
-    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-  </script>
-  <script defer src="/_vercel/insights/script.js"></script>
-
   
   <style>
     :root {
@@ -328,7 +321,7 @@
 
     <header class="admin-header">
       <a href="/">
-        <img src="/assets/reviewspread-logo.svg" alt="review.spread" class="logo-img">
+        <img src="/assets/reviewspread-logo.svg" alt="TapAurReview" class="logo-img">
       </a>
       <h1 class="admin-title">Master Admin Portal</h1>
       <p class="admin-subtitle">Order fulfillment, user approvals & card allocations</p>
@@ -423,18 +416,27 @@
 
         <!-- Tab 2: Assign Range -->
         <form id="assignForm" class="form-grid" style="display: none;">
-          <div class="form-group">
-            <label>Select Partner</label>
-            <select id="assignResellerSelect" required></select>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Card Type</label>
+              <select id="assignCardType" required>
+                <option value="review" selected>⭐ Review Cards (#1, #2...)</option>
+                <option value="menu">🍽️ Menu Cards (m-1, m-2...)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Select Partner</label>
+              <select id="assignResellerSelect" required></select>
+            </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label>Starting Card #</label>
-              <input type="number" id="rangeStart" placeholder="e.g. 51" min="1" required>
+              <label>Starting Card # (number only)</label>
+              <input type="number" id="rangeStart" placeholder="e.g. 1 or 51" min="1" required>
             </div>
             <div class="form-group">
-              <label>Ending Card #</label>
-              <input type="number" id="rangeEnd" placeholder="e.g. 100" min="1" required>
+              <label>Ending Card # (number only)</label>
+              <input type="number" id="rangeEnd" placeholder="e.g. 10 or 100" min="1" required>
             </div>
           </div>
           <button type="submit" class="btn btn-primary" style="margin-top: 6px;">Assign Card Range</button>
@@ -580,6 +582,7 @@
 
       const resellers = data.resellers || [];
       const batches = data.batches || [];
+      const menuBatches = data.menu_batches || [];
       globalOrders = data.orders || [];
       globalPending = data.pending_resellers || [];
 
@@ -592,13 +595,24 @@
           passwordSelect.add(new Option(r.name, r.name));
 
           const rBatches = batches.filter(b => b.reseller_name === r.name && (b.is_active !== false));
-          const rangesHtml = rBatches.length > 0
-            ? rBatches.map(b => `
-                <span class="range-pill">
-                  #${b.range_start}–#${b.range_end}
-                  <button type="button" class="unassign-pill-btn" onclick="unassignBatch('${b.id}', '${r.name}', ${b.range_start}, ${b.range_end})" title="Unassign cards #${b.range_start}–#${b.range_end}">✕</button>
-                </span>
-              `).join(' ')
+          const rMenuBatches = menuBatches.filter(b => b.reseller_name === r.name && (b.is_active !== false));
+
+          const reviewHtml = rBatches.map(b => `
+            <span class="range-pill">
+              #${b.range_start}–#${b.range_end}
+              <button type="button" class="unassign-pill-btn" onclick="unassignBatch('${b.id}', '${r.name}', ${b.range_start}, ${b.range_end})" title="Unassign review cards #${b.range_start}–#${b.range_end}">✕</button>
+            </span>
+          `).join(' ');
+
+          const menuHtml = rMenuBatches.map(mb => `
+            <span class="range-pill" style="border-color: rgba(14, 165, 233, 0.45); background: rgba(14, 165, 233, 0.12); color: #7dd3fc;">
+              🍽️ m-${mb.range_start}–m-${mb.range_end}
+              <button type="button" class="unassign-pill-btn" onclick="unassignMenuBatch('${mb.id}', '${r.name}', ${mb.range_start}, ${mb.range_end})" title="Unassign menu cards m-${mb.range_start}–m-${mb.range_end}">✕</button>
+            </span>
+          `).join(' ');
+
+          const rangesHtml = (reviewHtml || menuHtml)
+            ? `${reviewHtml} ${menuHtml}`.trim()
             : '<span style="color: var(--text-muted); font-size: 0.8rem;">None assigned</span>';
 
           const isPartnerActive = r.is_active !== undefined ? r.is_active : (r.status === 'approved');
@@ -644,6 +658,32 @@
       }
 
       showToast(data.message || 'Batch unassigned successfully!');
+      await loadData();
+    };
+
+    // Unassign Menu Card Batch Functionality
+    window.unassignMenuBatch = async function(batchId, resellerName, start, end) {
+      if (!confirm(`Unassign Menu Cards m-${start}–m-${end} from ${resellerName}?`)) return;
+
+      const resetCards = confirm(
+        `Do you also want to wipe the menu images & Wi-Fi details back to 'unregistered'?\n\n` +
+        `• Click OK to wipe them.\n` +
+        `• Click Cancel to preserve existing menu setup.`
+      );
+
+      showToast(`Unassigning Menu Cards m-${start}–m-${end}...`);
+      const { data, error } = await supabaseClient.rpc('admin_unassign_menu_batch', {
+        p_admin_password: activeAdminPass,
+        p_batch_id: batchId,
+        p_reset_cards: resetCards
+      });
+
+      if (error || !data?.success) {
+        showToast(data?.message || 'Failed to unassign menu card batch.', true);
+        return;
+      }
+
+      showToast(data.message || 'Menu batch unassigned successfully!');
       await loadData();
     };
 
@@ -839,12 +879,16 @@
     // Form: Assign Range
     assignForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const cardType = document.getElementById('assignCardType').value;
       const name = document.getElementById('assignResellerSelect').value;
       const start = parseInt(document.getElementById('rangeStart').value, 10);
       const end = parseInt(document.getElementById('rangeEnd').value, 10);
 
-      showToast('Allocating cards...');
-      const { data, error } = await supabaseClient.rpc('admin_assign_batch', {
+      const isMenu = cardType === 'menu';
+      const rpcName = isMenu ? 'admin_assign_menu_batch' : 'admin_assign_batch';
+
+      showToast(isMenu ? 'Allocating menu cards...' : 'Allocating review cards...');
+      const { data, error } = await supabaseClient.rpc(rpcName, {
         p_admin_password: activeAdminPass,
         p_reseller_name: name,
         p_range_start: start,
@@ -856,7 +900,9 @@
         return;
       }
 
-      showToast(`Success! Assigned cards #${start} through #${end} to ${name}.`);
+      showToast(isMenu
+        ? `Success! Assigned Menu Cards m-${start} through m-${end} to ${name}.`
+        : `Success! Assigned Review Cards #${start} through #${end} to ${name}.`);
       document.getElementById('rangeStart').value = '';
       document.getElementById('rangeEnd').value = '';
       loadData();

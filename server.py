@@ -127,11 +127,20 @@ if (typeof module !== 'undefined' && module.exports) {{ module.exports = CONFIG;
                 self.path = '/activate.html'
                 return super().do_GET()
 
+            if path == 'm-activate' and os.path.isfile(os.path.join(DIRECTORY, 'menu-activate.html')):
+                self.path = '/menu-activate.html'
+                return super().do_GET()
+
             if path == 'admin' and os.path.isfile(os.path.join(DIRECTORY, 'admin.html')):
                 self.path = '/admin.html'
                 return super().do_GET()
 
-            # 3. Dynamic NFC Card Tap Routes: /r/1, /r/105, or /{slug}
+            # 3. Dynamic Menu Card Tap Routes: /m/m-1, /m/1
+            if path.startswith('m/'):
+                self.path = '/menu.html'
+                return super().do_GET()
+
+            # 4. Dynamic NFC Card Tap Routes: /r/1, /r/105, or /{slug}
             if path.startswith('r/') or path.isdigit() or (path and not '.' in path):
                 self.path = '/404.html'
                 return super().do_GET()

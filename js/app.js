@@ -174,9 +174,10 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       var ownerPhone = window.CONFIG?.ADMIN_PHONE || '917620952720';
+      var brandName = window.CONFIG?.BRAND_NAME || 'TapAurReview';
       var businessUrl = new URL(`/${slug}`, window.location.origin).href;
       var message = [
-        'Hi review.spread,',
+        `Hi ${brandName},`,
         `Business: ${biz}`,
         `City: ${city}`,
         `Category: ${category}`,
@@ -283,30 +284,91 @@ document.addEventListener('DOMContentLoaded', function () {
 
   fetchAndAnimateStats();
 
-  // --- Dynamic Monthly Leaderboard with City ---
+  // --- Dynamic Monthly Leaderboard with City & Smart Category Matching ---
+  let allLeaderboardRows = null;
+
+  function matchCategory(rowCat, filterCat) {
+    if (!filterCat || filterCat === 'All') return true;
+    if (!rowCat) return false;
+    const rc = rowCat.toLowerCase().trim();
+    const fc = filterCat.toLowerCase().trim();
+    if (rc === fc) return true;
+
+    // Food & Dining aliases (Cafes & Restaurants <-> Restaurant & Cafe)
+    const foodKeywords = ['restaurant', 'cafe', 'cafes', 'dining', 'food', 'bar', 'hotel'];
+    const isFilterFood = foodKeywords.some(k => fc.includes(k));
+    const isRowFood = foodKeywords.some(k => rc.includes(k));
+    if (isFilterFood && isRowFood) return true;
+
+    // Salon & Spa aliases (Salons & Spas <-> Salon & Spa)
+    const salonKeywords = ['salon', 'spa', 'beauty', 'parlour'];
+    const isFilterSalon = salonKeywords.some(k => fc.includes(k));
+    const isRowSalon = salonKeywords.some(k => rc.includes(k));
+    if (isFilterSalon && isRowSalon) return true;
+
+    // Healthcare & Clinic aliases (Clinics & Healthcare <-> Healthcare & Clinic)
+    const healthKeywords = ['health', 'clinic', 'hospital', 'doctor', 'dental'];
+    const isFilterHealth = healthKeywords.some(k => fc.includes(k));
+    const isRowHealth = healthKeywords.some(k => rc.includes(k));
+    if (isFilterHealth && isRowHealth) return true;
+
+    // Retail & Shopping aliases (Retail Stores <-> Retail & Shopping)
+    const retailKeywords = ['retail', 'shop', 'store', 'market'];
+    const isFilterRetail = retailKeywords.some(k => fc.includes(k));
+    const isRowRetail = retailKeywords.some(k => rc.includes(k));
+    if (isFilterRetail && isRowRetail) return true;
+
+    // Fitness & Gym aliases (Fitness & Gyms <-> Fitness & Gym)
+    const gymKeywords = ['fitness', 'gym', 'workout', 'crossfit'];
+    const isFilterGym = gymKeywords.some(k => fc.includes(k));
+    const isRowGym = gymKeywords.some(k => rc.includes(k));
+    if (isFilterGym && isRowGym) return true;
+
+    // Other & Services aliases
+    if (fc.includes('other') && (rc.includes('other') || !rc)) return true;
+
+    return rc.includes(fc) || fc.includes(rc);
+  }
+
   async function loadLeaderboard(selectedCategory = 'All') {
     var tbody = document.getElementById('leaderboard-body');
     if (!tbody || !supabaseClient) return;
 
     try {
-      const { data, error } = await supabaseClient.rpc('get_monthly_leaderboard', {
-        req_platform: 'google',
-        req_category: selectedCategory
-      });
+      // 1. Fetch live active clients if not already cached
+      if (!allLeaderboardRows) {
+        const { data: directData, error: directErr } = await supabaseClient
+          .from('clients')
+          .select('business_name, city_location, category, monthly_taps_count')
+          .eq('status', 'active')
+          .not('business_name', 'is', null)
+          .order('monthly_taps_count', { ascending: false })
+          .limit(50);
 
-      if (error) {
-        console.error('Error fetching leaderboard:', error);
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ef4444;">Unable to load leaderboard at the moment.</td></tr>`;
-        return;
+        if (!directErr && directData && directData.length > 0) {
+          allLeaderboardRows = directData;
+        } else {
+          // Fallback to RPC
+          const { data: rpcData } = await supabaseClient.rpc('get_monthly_leaderboard', {
+            req_platform: 'google',
+            req_category: 'All'
+          });
+          if (rpcData && Array.isArray(rpcData)) {
+            allLeaderboardRows = rpcData;
+          }
+        }
       }
 
-      if (!data || data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--muted);">No taps recorded yet this month. Be the first!</td></tr>`;
+      // Filter rows with flexible category matching
+      const filtered = (allLeaderboardRows || []).filter(row => matchCategory(row.category, selectedCategory));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 24px;">No businesses found in "${escapeHtml(selectedCategory)}" this month.</td></tr>`;
         return;
       }
 
       let html = '';
-      data.forEach((row, index) => {
+      filtered.forEach((row, index) => {
         let rankBadge = index + 1;
         if (index === 0) rankBadge = '🥇 1';
         else if (index === 1) rankBadge = '🥈 2';
@@ -317,14 +379,15 @@ document.addEventListener('DOMContentLoaded', function () {
             <td><strong>${rankBadge}</strong></td>
             <td>${escapeHtml(row.business_name)}</td>
             <td><span class="city-text">${escapeHtml(row.city_location)}</span></td>
-            <td><span class="cat-tag">${escapeHtml(row.category)}</span></td>
-            <td><strong>${row.monthly_taps_count.toLocaleString('en-IN')} taps</strong></td>
+            <td><span class="cat-tag">${escapeHtml(row.category || 'Other')}</span></td>
+            <td><strong>${(row.monthly_taps_count || 0).toLocaleString('en-IN')} taps</strong></td>
           </tr>
         `;
       });
       tbody.innerHTML = html;
     } catch (err) {
       console.error('Leaderboard exception:', err);
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ef4444;">Unable to load leaderboard.</td></tr>`;
     }
   }
 
